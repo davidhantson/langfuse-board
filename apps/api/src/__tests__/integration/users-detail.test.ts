@@ -8,7 +8,7 @@ const q = "?from=2026-05-01T00:00:00Z&to=2026-05-31T23:59:59Z&force=true";
 
 function makeApp() {
   const langfuse = {
-    queryMetrics: async () => ({ data: [] }),
+    queryMetrics: async (query) => query.dimensions?.[0]?.field === "userId" ? ({ data: [{ userId: "u1", sum_totalCost: 0.8, count_count: 45 }, { userId: "u2", sum_totalCost: 0.1, count_count: 12 }] }) : ({ data: [{ name: "chat", sum_totalCost: 0.8, count_count: 45 }] }),
     getDailyMetrics: async () => ({ data: [] }),
     listTraces: async () => ({
       data: [
@@ -48,6 +48,7 @@ describe("GET /api/users-detail", () => {
     expect(coco).toBeDefined();
     expect(coco.totalCost).toBeCloseTo(0.8, 5);
     expect(coco.accountName).toBe("Maniak");
+    expect(coco.totalTraces).toBe(45);
     expect(coco.topFeatures.length).toBeGreaterThan(0);
     expect(coco.topPersonas[0].persona).toBe("steve_jobs");
   });

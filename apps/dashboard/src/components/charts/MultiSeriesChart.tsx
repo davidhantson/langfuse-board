@@ -31,9 +31,9 @@ export function MultiSeriesChart({ series, height = 280, formatY }: { series: Se
   const sortedDates = Array.from(dates).sort();
   const data = sortedDates.map((d) => {
     const row: Record<string, number | string> = { timestamp: d };
-    for (const s of series) {
+    for (const [i, s] of series.entries()) {
       const point = s.points.find((p) => p.timestamp === d);
-      row[s.label] = point?.value ?? 0;
+      row[`series_${i}`] = point?.value ?? 0;
     }
     return row;
   });
@@ -48,7 +48,7 @@ export function MultiSeriesChart({ series, height = 280, formatY }: { series: Se
           fontSize={11}
           tickFormatter={(t: string) => {
             const d = new Date(t);
-            return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+            return d.toLocaleDateString("en-US", { day: "numeric", month: "short" });
           }}
         />
         <YAxis
@@ -70,7 +70,8 @@ export function MultiSeriesChart({ series, height = 280, formatY }: { series: Se
           <Line
             key={s.label}
             type="monotone"
-            dataKey={s.label}
+            name={s.label}
+            dataKey={`series_${i}`}
             stroke={PALETTE[i % PALETTE.length]}
             strokeWidth={2}
             dot={false}

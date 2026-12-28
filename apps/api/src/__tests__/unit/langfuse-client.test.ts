@@ -181,14 +181,14 @@ describe("LangfuseClient", () => {
     mockFetch.mockResolvedValueOnce(ok([root]))
       .mockResolvedValueOnce(ok([{ ...root, totalCost: 0, metadata: { source: "chat" }, level: "DEFAULT" }], "next"))
       .mockResolvedValueOnce(ok([
-        { id: "gen", traceId: "trace", model: "local", level: "ERROR", totalCost: 0.05,
+        { id: "gen", traceId: "trace", providedModelName: "local", level: "ERROR", totalCost: 0.05, usageDetails: { total: 40 },
           startTime: "2024-01-01T00:00:01Z", endTime: "2024-01-01T00:00:03Z" },
         { id: "other", traceId: "ignored", totalCost: 99, startTime: "2024-01-01T00:00:01Z" },
       ]));
     const result = await client.listTraces(1);
     expect(result.data).toEqual([{
       id: "trace", timestamp: root.startTime, name: "chat", userId: "user", sessionId: "session",
-      latency: 3, totalCost: 0.05, metadata: { source: "chat" },
+      latency: 3, totalCost: 0.05, totalTokens: 40, metadata: { source: "chat" },
       observations: [{ model: "local", level: "ERROR" }, { model: null, level: "DEFAULT" }],
     }]);
     const [url] = mockFetch.mock.calls[0]!;

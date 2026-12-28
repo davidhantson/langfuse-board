@@ -16,7 +16,7 @@ export function Users() {
       <div className="space-y-6">
         <h1 className="text-[15px] font-semibold text-foreground">Users</h1>
         <div className="glass-card p-8 text-center text-[13px] text-muted">
-          Aucun utilisateur sur la période sélectionnée.
+          No identified users for the selected period.
         </div>
       </div>
     );
@@ -27,7 +27,7 @@ export function Users() {
       <div>
         <h1 className="text-[15px] font-semibold text-foreground">Users</h1>
         <p className="mt-1 text-[12px] text-muted">
-          Top {data.items.length} par coût · clique sur une ligne pour voir le détail
+          Top {data.items.length} by cost · select a row for details
         </p>
       </div>
 
@@ -39,9 +39,9 @@ export function Users() {
               <tr className="text-left text-[11px] uppercase tracking-widest text-muted">
                 <th className="px-3 py-2 font-medium">User</th>
                 <th className="px-3 py-2 font-medium">Workspace</th>
-                <th className="px-3 py-2 text-right font-medium">Coût</th>
+                <th className="px-3 py-2 text-right font-medium">Cost</th>
                 <th className="px-3 py-2 text-right font-medium">Calls</th>
-                <th className="px-3 py-2 text-right font-medium">Dernière activité</th>
+                <th className="px-3 py-2 text-right font-medium">Last active</th>
                 <th />
               </tr>
             </thead>
@@ -62,10 +62,10 @@ export function Users() {
                     {formatCost(u.totalCost)}
                   </td>
                   <td className="px-3 py-2 text-right text-muted">
-                    {u.totalTraces.toLocaleString("fr-FR")}
+                    {u.totalTraces.toLocaleString("en-US")}
                   </td>
                   <td className="px-3 py-2 text-right text-muted">
-                    {formatTimeAgo(u.lastSeen)}
+                    {u.lastSeen ? formatTimeAgo(u.lastSeen) : "—"}
                   </td>
                   <td className="px-2 text-muted">
                     <ChevronRight className="h-3 w-3" />
@@ -91,7 +91,7 @@ export function Users() {
               <button
                 onClick={() => setSelected(null)}
                 className="rounded p-1 text-muted hover:bg-surface-elevated"
-                aria-label="Fermer"
+                aria-label="Close"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -99,7 +99,7 @@ export function Users() {
 
             <div className="mt-4 grid grid-cols-2 gap-3 text-[12px]">
               <div>
-                <p className="text-[10px] uppercase tracking-widest text-muted">Coût</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted">Cost</p>
                 <p className="mt-1 font-mono text-[18px] text-foreground">
                   {formatCost(selected.totalCost)}
                 </p>
@@ -107,7 +107,7 @@ export function Users() {
               <div>
                 <p className="text-[10px] uppercase tracking-widest text-muted">Calls</p>
                 <p className="mt-1 font-mono text-[18px] text-foreground">
-                  {selected.totalTraces.toLocaleString("fr-FR")}
+                  {selected.totalTraces.toLocaleString("en-US")}
                 </p>
               </div>
             </div>
@@ -122,14 +122,14 @@ export function Users() {
                   </li>
                 ))}
                 {selected.topFeatures.length === 0 && (
-                  <li className="text-[11px] text-muted">aucune</li>
+                  <li className="text-[11px] text-muted">None</li>
                 )}
               </ul>
             </div>
 
             {selected.topPersonas.length > 0 && (
               <div className="mt-5">
-                <p className="text-[10px] uppercase tracking-widest text-muted">Top personas</p>
+                <p className="text-[10px] uppercase tracking-widest text-muted">Top personas (recent traces)</p>
                 <ul className="mt-2 space-y-1">
                   {selected.topPersonas.map((p) => (
                     <li key={p.persona} className="flex justify-between text-[12px]">

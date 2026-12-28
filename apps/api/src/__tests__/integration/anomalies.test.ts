@@ -27,7 +27,7 @@ function makeApp() {
   ];
 
   const langfuse = {
-    queryMetrics: async () => ({ data: [] }),
+    queryMetrics: async (query) => query.dimensions?.length ? ({ data: [{ name: "chat", sum_totalCost: 61 }] }) : ({ data: traces.map(t => ({ time_dimension: t.timestamp.slice(0, 10), sum_totalCost: t.totalCost })) }),
     getDailyMetrics: async () => ({ data: [] }),
     listTraces: async () => ({ data: traces }),
     healthCheck: async () => true,

@@ -27,7 +27,7 @@ export function createPersonasRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-      const traces = await langfuse.listTraces(100);
+      const traces = await langfuse.listTraces(100, { from, to });
       const fromMs = Date.parse(from);
       const toMs = Date.parse(to);
 
@@ -48,7 +48,7 @@ export function createPersonasRoutes(
         const persona = String(meta.persona_id ?? "");
         if (!persona) continue; // skip traces with no persona context
         const purpose = String(meta.purpose ?? trace.name ?? "unknown");
-        const userName = String(meta.user_name ?? "—") || "—";
+        const userName = String(meta.user_name ?? trace.userId ?? "—") || "—";
         const cost = trace.totalCost ?? 0;
         const day = trace.timestamp.slice(0, 10);
 

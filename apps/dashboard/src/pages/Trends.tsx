@@ -23,7 +23,7 @@ export function Trends() {
   const formatY =
     metric === "cost"
       ? (v: number) => formatCost(v)
-      : (v: number) => v.toLocaleString("fr-FR", { maximumFractionDigits: 0 });
+      : (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 0 });
 
   return (
     <div className="space-y-6">
@@ -31,34 +31,34 @@ export function Trends() {
         <div>
           <h1 className="text-[15px] font-semibold text-foreground">Trends</h1>
           <p className="mt-1 text-[12px] text-muted">
-            Évolutions, anomalies, projections
+            Trends, anomalies, and forecasts
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-2 text-[11px] text-muted">
-            <span>Métrique</span>
+            <span>Metric</span>
             <select
               value={metric}
               onChange={(e) => setMetric(e.target.value as Metric)}
               className="rounded-md border border-border bg-background/80 px-2 py-1 text-[11px] text-foreground"
             >
-              <option value="cost">Coût</option>
+              <option value="cost">Cost</option>
               <option value="tokens">Tokens</option>
               <option value="traces">Calls</option>
             </select>
           </label>
           <label className="flex items-center gap-2 text-[11px] text-muted">
-            <span>Grouper par</span>
+            <span>Group by</span>
             <select
               value={groupBy}
               onChange={(e) => setGroupBy(e.target.value as GroupBy)}
               className="rounded-md border border-border bg-background/80 px-2 py-1 text-[11px] text-foreground"
             >
               <option value="none">Total</option>
-              <option value="model">Modèle</option>
+              <option value="model">Model</option>
               <option value="user">User</option>
-              <option value="feature">Feature</option>
+              <option value="feature">Feature (trace name)</option>
               <option value="persona">Persona</option>
             </select>
           </label>
@@ -70,26 +70,27 @@ export function Trends() {
         {forecast.data ? (
           <ForecastCard data={forecast.data} />
         ) : (
-          <div className="glass-card p-5 text-[11px] text-muted">Forecast indisponible</div>
+          <div className="glass-card p-5 text-[11px] text-muted">Forecast unavailable</div>
         )}
         {anomalies.data && anomalies.data.items.length > 0 ? (
           <AnomalyCallout anomalies={anomalies.data.items} />
         ) : (
           <div className="glass-card p-5 text-[11px] text-muted">
-            Aucune anomalie détectée sur les 14 derniers jours
+            {anomalies.error ? "Anomaly data unavailable" : anomalies.isLoading ? "Loading anomalies…" : "No anomalies detected in the last 14 days"}
           </div>
         )}
       </div>
 
       <div className="glass-card p-4">
         <h2 className="mb-3 text-[12px] font-medium uppercase tracking-widest text-muted">
-          {metric === "cost" ? "Coût" : metric === "tokens" ? "Tokens" : "Calls"} par jour
+          {metric === "cost" ? "Cost" : metric === "tokens" ? "Tokens" : "Calls"} per day
           {groupBy !== "none" && ` × ${groupBy}`}
         </h2>
-        {ts.data && ts.data.series.length > 0 ? (
+        {groupBy === "persona" && <p className="mb-3 text-[11px] text-muted">Based on persona metadata in the latest 100 traces of the selected period.</p>}
+        {ts.data && ts.data.series.some(series => series.points.length > 0) ? (
           <MultiSeriesChart series={ts.data.series} formatY={formatY} height={320} />
         ) : (
-          <p className="py-8 text-center text-[12px] text-muted">Aucune donnée</p>
+          <p className="py-8 text-center text-[12px] text-muted">No data</p>
         )}
       </div>
     </div>

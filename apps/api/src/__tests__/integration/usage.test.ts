@@ -6,7 +6,7 @@ import type { ILangfuseClient } from "../../langfuse/client.js";
 
 function createUsageTestApp() {
   const langfuse = {
-    queryMetrics: async () => ({ data: [] }),
+    queryMetrics: async (query) => query.metrics[0]?.measure === "uniqueUserIds" ? ({ data: [{ uniq_uniqueUserIds: 2 }] }) : ({ data: [{ userId: "alice", count_count: 2, sum_totalCost: 0.15 }, { userId: "bob", count_count: 1, sum_totalCost: 0.03 }] }),
     getDailyMetrics: async () => ({
       data: [
         {
@@ -38,7 +38,7 @@ function createUsageTestApp() {
 const q = "?from=2024-01-15T00:00:00Z&to=2024-01-15T23:59:59Z&force=true";
 
 describe("GET /api/usage", () => {
-  it("returns usage data from daily API with top users from traces", async () => {
+  it("returns usage data with native period user aggregates", async () => {
     const app = createUsageTestApp();
     const res = await app.request(`/api/usage${q}`);
 

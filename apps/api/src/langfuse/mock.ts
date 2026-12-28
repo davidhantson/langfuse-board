@@ -32,6 +32,18 @@ function handleQuery(query: LangfuseMetricsQuery): LangfuseMetricsResponse {
   const metrics = query.metrics.map((m) => `${m.aggregation}_${m.measure}`);
   const hasTime = !!query.timeDimension;
 
+  if (metrics.includes("uniq_uniqueUserIds")) return { data: [{ uniq_uniqueUserIds: MOCK_USERS.length }] };
+  if (!hasTime && dims.length === 1 && ["name", "userId", "providedModelName"].includes(dims[0]!)) {
+    const dim = dims[0]!;
+    const labels = dim === "name" ? MOCK_FEATURES : dim === "userId" ? MOCK_USERS : MOCK_MODELS;
+    return { data: labels.map((label, index) => ({
+      [dim]: label,
+      count_count: 600 - index * 30,
+      sum_totalCost: 90 - index * 5,
+      sum_totalTokens: 200_000 - index * 10_000,
+    })) };
+  }
+
   // Cost total
   if (query.view === "traces" && metrics.includes("sum_totalCost") && metrics.includes("count_count") && !hasTime && dims.length === 0) {
     return {
@@ -48,7 +60,7 @@ function handleQuery(query: LangfuseMetricsQuery): LangfuseMetricsResponse {
   // Traces trend
   if (query.view === "traces" && metrics.includes("count_count") && hasTime && dims.length === 0) {
     const days = generateDailyData(query.fromTimestamp, query.toTimestamp, 600, 200);
-    return { data: days.map((d) => ({ time: d.time_dimension, count: Math.round(d.value) })) };
+    return { data: days.map((d) => ({ time_dimension: d.time_dimension, count_count: Math.round(d.value) })) };
   }
 
   // Tokens trend
@@ -142,9 +154,9 @@ export function createMockLangfuseClient(): ILangfuseClient {
       await new Promise((r) => setTimeout(r, randomBetween(30, 100)));
       return { data: generateMockDailyMetrics(params.from, params.to) };
     },
-    listTraces: async (limit = 30) => {
+    listTraces: async (limit = 30, range?: { from: string; to: string; userId?: string }) => {
       await new Promise((r) => setTimeout(r, randomBetween(20, 80)));
-      return { data: generateMockTraces(limit) };
+      return { data: generateMockTraces(limit, range) };
     },
     healthCheck: async () => true,
   } as ILangfuseClient;
@@ -244,9 +256,9 @@ function pick<T>(arr: T[]): T {
 
 let traceCounter = 0;
 
-function generateMockTraces(count: number): LangfuseTrace[] {
+function generateMockTraces(count: number, range?: { from: string; to: string; userId?: string }): LangfuseTrace[] {
   const traces: LangfuseTrace[] = [];
-  const now = Date.now();
+  const now = range ? Math.min(Date.now(), Date.parse(range.to)) : Date.now();
 
   for (let i = 0; i < count; i++) {
     traceCounter++;
@@ -259,7 +271,7 @@ function generateMockTraces(count: number): LangfuseTrace[] {
         ? randomBetween(0.001, 0.02)
         : randomBetween(0.01, 0.15);
 
-    const userId = Math.random() < 0.9 ? pick(MOCK_USERS) : null;
+    const userId = range?.userId ?? (Math.random() < 0.9 ? pick(MOCK_USERS) : null);
     const account = pick(MOCK_ACCOUNTS);
     const userName = userId ? userId.split("@")[0]! : null;
 
@@ -271,12 +283,14 @@ function generateMockTraces(count: number): LangfuseTrace[] {
       sessionId: null,
       latency,
       totalCost: cost,
+      totalTokens: Math.round(randomBetween(100, 2000)),
       metadata: {
         account_id: account.id,
         account_name: account.name,
         user_name: userName ? userName.charAt(0).toUpperCase() + userName.slice(1) : null,
         plan: account.plan,
         model,
+        persona_id: pick(["assistant", "researcher", "writer"]),
       },
       observations: [
         {

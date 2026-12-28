@@ -7,7 +7,7 @@ export function BreakdownCard({ dimensionKey, label }: { dimensionKey: string; l
   const { data, isLoading, error } = useBreakdown(dimensionKey);
 
   if (isLoading) return <Loader />;
-  if (error) return <ErrorState message={error.message} />;
+  if (error) return <ErrorState error={error} />;
   if (!data || data.items.length === 0) {
     return (
       <div className="animate-fade-in rounded-xl border border-border bg-surface p-5">

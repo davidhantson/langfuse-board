@@ -28,7 +28,7 @@ const cache = new InMemoryCache({
 });
 
 // Track Langfuse API calls in a 24h rolling window so the header can show
-// "X/100 appels utilisés" — survives restarts via JSON on disk.
+// "X API calls used" — survives restarts via JSON on disk.
 const quotaTracker = new QuotaTracker({
   persistTo: process.env.QUOTA_FILE ?? resolve(import.meta.dirname, "../../../.langfuse-quota-tracker.json"),
 });

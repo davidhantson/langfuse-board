@@ -32,6 +32,12 @@ COPY ${SOURCE_ROOT}/apps/api/src apps/api/src
 COPY ${SOURCE_ROOT}/apps/api/tsconfig.json apps/api/
 RUN pnpm --filter @langfuse-board/api build
 
+# Targeted regression verification; not included in the production image.
+FROM build-api AS verify-board
+COPY ${SOURCE_ROOT}/apps/api/vitest.config.ts ${SOURCE_ROOT}/apps/api/vitest.integration.config.ts apps/api/
+RUN pnpm --filter @langfuse-board/api exec vitest run --config vitest.config.ts src/__tests__/unit/langfuse-client.test.ts
+RUN pnpm --filter @langfuse-board/api exec vitest run --config vitest.integration.config.ts src/__tests__/integration/breakdown.test.ts src/__tests__/integration/config-route.test.ts src/__tests__/integration/features.test.ts src/__tests__/integration/users-detail.test.ts src/__tests__/integration/timeseries.test.ts src/__tests__/integration/anomalies.test.ts src/__tests__/integration/usage.test.ts
+
 # Production image
 FROM base AS production
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod

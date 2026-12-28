@@ -18,8 +18,9 @@ export function DistributionChart({
   return (
     <div className="glass-card animate-fade-in p-5">
       <h3 className="mb-5 text-[11px] font-medium uppercase tracking-widest text-muted">{title}</h3>
+      {total === 0 && <p className="mb-3 text-xs text-muted">{data.length ? "No recorded cost in this period." : "No data for this period."}</p>}
       <div className="flex items-center gap-6">
-        <ResponsiveContainer width={160} height={160}>
+        {total > 0 && <ResponsiveContainer width={160} height={160}>
           <PieChart>
             <Pie
               data={data}
@@ -47,7 +48,7 @@ export function DistributionChart({
               formatter={(value: number) => [formatter(value), ""]}
             />
           </PieChart>
-        </ResponsiveContainer>
+        </ResponsiveContainer>}
         <ul className="flex-1 space-y-2.5">
           {data.map((item, i) => {
             const pct = total > 0 ? ((item.value / total) * 100).toFixed(0) : "0";

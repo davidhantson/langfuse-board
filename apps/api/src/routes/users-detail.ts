@@ -26,80 +26,56 @@ export function createUsersDetailRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-      const traces = await langfuse.listTraces(100);
-      const fromMs = Date.parse(from);
-      const toMs = Date.parse(to);
-
-      type UserAgg = {
-        userId: string;
-        userName: string;
-        accountName: string;
-        totalCost: number;
-        totalTraces: number;
-        lastSeen: string;
-        featureCosts: Map<string, { cost: number; count: number }>;
-        personaCosts: Map<string, number>;
-        dailyCost: Map<string, number>;
-      };
-      const byUser = new Map<string, UserAgg>();
-
-      for (const trace of traces.data) {
-        const ts = Date.parse(trace.timestamp);
-        if (ts < fromMs || ts > toMs) continue;
-        const meta = (trace.metadata as Record<string, unknown> | null) ?? {};
-        const userName = String(meta.user_name ?? "");
-        const userId = String(meta.user_id ?? trace.userId ?? "");
-        // Group identifier: prefer userName for human readability, fallback to userId
-        const key = userName || userId || "anonymous";
-        const accountName = String(meta.account_name ?? "");
-        const purpose = String(meta.purpose ?? trace.name ?? "unknown");
-        const persona = String(meta.persona_id ?? "—") || "—";
-        const cost = trace.totalCost ?? 0;
-        const day = trace.timestamp.slice(0, 10);
-
-        let agg = byUser.get(key);
-        if (!agg) {
-          agg = {
-            userId,
-            userName: userName || key,
-            accountName,
-            totalCost: 0,
-            totalTraces: 0,
-            lastSeen: trace.timestamp,
-            featureCosts: new Map(),
-            personaCosts: new Map(),
-            dailyCost: new Map(),
-          };
-          byUser.set(key, agg);
+      const totals = await langfuse.queryMetrics({
+        view: "traces",
+        dimensions: [{ field: "userId" }],
+        metrics: [{ measure: "count", aggregation: "count" }, { measure: "totalCost", aggregation: "sum" }],
+        filters: [{ field: "userId", operator: "is not empty", value: "" }],
+        orderBy: [{ field: "sum_totalCost", direction: "desc" }],
+        fromTimestamp: from, toTimestamp: to,
+      });
+      const ranked = totals.data
+        .filter(row => typeof row.userId === "string" && row.userId.trim() !== "")
+        .sort((a, b) => (Number(b.sum_totalCost) || 0) - (Number(a.sum_totalCost) || 0)
+          || (Number(b.count_count ?? b.count) || 0) - (Number(a.count_count ?? a.count) || 0))
+        .slice(0, 50);
+      const items: UserDetail[] = await Promise.all(ranked.map(async row => {
+        const userId = String(row.userId);
+        const [recent, features] = await Promise.all([
+          // Query this user's recent traces, not a global sample dominated by system spans.
+          langfuse.listTraces(100, { from, to, userId }),
+          langfuse.queryMetrics({
+            view: "traces", dimensions: [{ field: "name" }],
+            metrics: [{ measure: "count", aggregation: "count" }, { measure: "totalCost", aggregation: "sum" }],
+            filters: [{ field: "userId", operator: "=", value: userId }],
+            fromTimestamp: from, toTimestamp: to,
+          }),
+        ]);
+        const sample = recent.data.filter(t => t.userId === userId || t.metadata?.user_id === userId)
+          .sort((a, b) => b.timestamp.localeCompare(a.timestamp));
+        const latest = sample[0];
+        const personaCosts = new Map<string, number>();
+        const dailyCost = new Map<string, number>();
+        for (const trace of sample) {
+          const persona = trace.metadata?.persona_id;
+          if (persona != null && String(persona) !== "") personaCosts.set(String(persona), (personaCosts.get(String(persona)) ?? 0) + trace.totalCost);
+          const day = trace.timestamp.slice(0, 10);
+          dailyCost.set(day, (dailyCost.get(day) ?? 0) + trace.totalCost);
         }
-        agg.totalCost += cost;
-        agg.totalTraces += 1;
-        if (trace.timestamp > agg.lastSeen) agg.lastSeen = trace.timestamp;
-        const feat = agg.featureCosts.get(purpose) ?? { cost: 0, count: 0 };
-        feat.cost += cost;
-        feat.count += 1;
-        agg.featureCosts.set(purpose, feat);
-        agg.personaCosts.set(persona, (agg.personaCosts.get(persona) ?? 0) + cost);
-        agg.dailyCost.set(day, (agg.dailyCost.get(day) ?? 0) + cost);
-      }
-
-      const items: UserDetail[] = Array.from(byUser.values())
-        .sort((a, b) => b.totalCost - a.totalCost)
-        .slice(0, 50)
-        .map((u) => ({
-          userName: u.userName,
-          userId: u.userId,
-          accountName: u.accountName,
-          totalCost: u.totalCost,
-          totalTraces: u.totalTraces,
-          lastSeen: u.lastSeen,
-          topFeatures: topN(u.featureCosts, 5).map(([name, v]) => ({
-            name, cost: v.cost, count: v.count,
-          })),
-          topPersonas: topN(u.personaCosts, 3).map(([persona, cost]) => ({ persona, cost })),
-          costTrend7d: trendFromMap(u.dailyCost),
-        }));
-
+        return {
+          userId, userName: String(latest?.metadata?.user_name ?? userId),
+          accountName: String(latest?.metadata?.account_name ?? ""),
+          totalCost: Number(row.sum_totalCost) || 0,
+          totalTraces: Number(row.count_count ?? row.count) || 0,
+          lastSeen: latest?.timestamp ?? "",
+          topFeatures: features.data
+            .filter(f => typeof f.name === "string" && f.name !== "")
+            .map(f => ({ name: String(f.name), cost: Number(f.sum_totalCost) || 0, count: Number(f.count_count ?? f.count) || 0 }))
+            .sort((a, b) => b.cost - a.cost || b.count - a.count).slice(0, 5),
+          topPersonas: topN(personaCosts, 3).map(([persona, cost]) => ({ persona, cost })),
+          costTrend7d: trendFromMap(dailyCost),
+        };
+      }));
       const fresh: UsersDetailResponse = { items };
       return fresh;
     }, { force: isForceRefresh(c) });

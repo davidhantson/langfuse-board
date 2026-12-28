@@ -13,7 +13,7 @@ export function Features() {
       <div className="space-y-6">
         <h1 className="text-[15px] font-semibold text-foreground">Features</h1>
         <div className="glass-card p-8 text-center text-[13px] text-muted">
-          Aucune donnée sur la période sélectionnée.
+          No trace-name feature data for the selected period.
         </div>
       </div>
     );
@@ -25,7 +25,7 @@ export function Features() {
         <div>
           <h1 className="text-[15px] font-semibold text-foreground">Features</h1>
           <p className="mt-1 text-[12px] text-muted">
-            {data.items.length} features tracées · total {formatCost(data.totalCost)}
+            {data.items.length} tracked features by trace name · total {formatCost(data.totalCost)}
           </p>
         </div>
       </div>
@@ -43,12 +43,12 @@ export function Features() {
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-widest text-muted">
               <th className="px-3 py-2 font-medium">Feature</th>
-              <th className="px-3 py-2 text-right font-medium">Coût</th>
-              <th className="px-3 py-2 text-right font-medium">% du total</th>
+              <th className="px-3 py-2 text-right font-medium">Cost</th>
+              <th className="px-3 py-2 text-right font-medium">% of total</th>
               <th className="px-3 py-2 text-right font-medium">Calls</th>
               <th className="px-3 py-2 text-right font-medium">WoW</th>
-              <th className="px-3 py-2 font-medium">Top user</th>
-              <th className="px-3 py-2 font-medium">Top persona</th>
+              <th className="px-3 py-2 font-medium">Top user (sample)</th>
+              <th className="px-3 py-2 font-medium">Top persona (sample)</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -82,7 +82,7 @@ export function Features() {
                     {pct.toFixed(1)}%
                   </td>
                   <td className="px-3 py-2 text-right text-muted">
-                    {f.count.toLocaleString("fr-FR")}
+                    {f.count.toLocaleString("en-US")}
                   </td>
                   <td className={`px-3 py-2 text-right ${trendColor}`}>
                     {f.trendLastWeek === null ? (

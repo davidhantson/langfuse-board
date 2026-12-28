@@ -90,6 +90,13 @@ describe("GET /api/breakdown", () => {
     expect(body.items[0].name).toBe("acme");
   });
 
+  it("returns an empty workspace result when the default workspace field is not configured", async () => {
+    const app = createBreakdownTestApp();
+    const res = await app.request(`/api/breakdown?key=account_name${dateParams}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ dimension: { key: "account_name", label: "Workspace" }, items: [] });
+  });
+
   it("returns 400 for unconfigured dimension", async () => {
     const app = createBreakdownTestApp();
     const res = await app.request(`/api/breakdown?key=unknown${dateParams}`);

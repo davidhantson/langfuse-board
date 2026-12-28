@@ -8,7 +8,11 @@ const q = "?from=2026-05-01T00:00:00Z&to=2026-05-31T23:59:59Z&force=true";
 
 function makeApp() {
   const langfuse = {
-    queryMetrics: async () => ({ data: [] }),
+    queryMetrics: async (query) => {
+      if (query.dimensions?.length) return { data: [{ name: "carousel", sum_totalCost: 0.6 }, { name: "chat", sum_totalCost: 0.3 }] };
+      if (query.filters?.[0]?.value === "chat") return { data: [{ time_dimension: "2026-05-19", sum_totalCost: 0.3 }] };
+      return { data: [{ time_dimension: "2026-05-19", sum_totalCost: 0.5 }, { time_dimension: "2026-05-20", sum_totalCost: 0.1 }] };
+    },
     getDailyMetrics: async () => ({ data: [] }),
     listTraces: async () => ({
       data: [
@@ -38,7 +42,7 @@ function makeApp() {
 }
 
 describe("GET /api/timeseries", () => {
-  it("groups by feature when requested", async () => {
+  it("queries full-period native series by feature", async () => {
     const app = makeApp();
     const res = await app.request(`/api/timeseries${q}&metric=cost&groupBy=feature`);
     expect(res.status).toBe(200);

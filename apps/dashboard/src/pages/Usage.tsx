@@ -36,7 +36,7 @@ export function Usage() {
         />
         <TrendChart
           data={data.tokensTrend}
-          title="Words Processed / Day"
+          title="Tokens Processed / Day"
           color="#10b981"
           formatter={(v) => formatTokens(v)}
         />

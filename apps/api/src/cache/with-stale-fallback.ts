@@ -3,7 +3,7 @@ import type { CacheStore } from "./store.js";
 import { LangfuseRateLimitError } from "../langfuse/client.js";
 
 /** Raised when manual-fetch mode hits a cold cache. The board renders an
- * "aucune donnée — cliquer Rafraîchir" placeholder instead of silently
+ * "no cached data — click Refresh" placeholder instead of silently
  * triggering a Langfuse call the user didn't ask for. */
 export class NoDataAvailableError extends Error {
   constructor() {
@@ -23,18 +23,18 @@ interface ServeOptions {
  *
  * Philosophy: the user owns when Langfuse gets hit. The board itself never
  * silently fetches — page loads serve whatever the cache has (fresh OR stale,
- * doesn't matter), and only the explicit Rafraîchir button passes `force=true`
+ * doesn't matter), and only the explicit Refresh button passes `force=true`
  * which is the sole trigger of an actual outbound call.
  *
  * Behavior:
  *   - Default (no force): return whatever the cache has. Fresh first, stale
  *     fallback if expired. If nothing at all → throw NoDataAvailableError →
- *     the frontend shows a "click Rafraîchir to load" empty state.
+ *     the frontend shows a "click Refresh to load" empty state.
  *   - force=true: bypass cache, fetch fresh from Langfuse, cache the result.
  *     If Langfuse 429s, fall back to stale (with retry-after countdown header).
  *
  * Always sets `X-Cached-At` (ISO timestamp) and `X-Stale` when relevant so the
- * frontend can show "données du HH:MM" next to the refresh button.
+ * frontend can show "data from HH:MM" next to the refresh button.
  */
 export async function serveOrStale<T>(
   c: Context,

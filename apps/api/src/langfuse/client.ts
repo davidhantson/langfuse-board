@@ -37,6 +37,7 @@ export interface LangfuseTrace {
   sessionId: string | null;
   latency: number | null;
   totalCost: number;
+  totalTokens?: number;
   metadata: Record<string, unknown> | null;
   observations: (string | { model: string | null; level: string })[];
 }
@@ -70,7 +71,7 @@ export interface LangfuseDailyResponse {
 export interface ILangfuseClient {
   queryMetrics(query: LangfuseMetricsQuery): Promise<LangfuseMetricsResponse>;
   getDailyMetrics(params?: { from?: string; to?: string; traceName?: string }): Promise<LangfuseDailyResponse>;
-  listTraces(limit?: number): Promise<LangfuseTracesResponse>;
+  listTraces(limit?: number, range?: { from: string; to: string; userId?: string }): Promise<LangfuseTracesResponse>;
   healthCheck(): Promise<boolean>;
 }
 
@@ -104,6 +105,8 @@ interface V2Observation {
   userId?: string | null;
   sessionId?: string | null;
   model?: string | null;
+  providedModelName?: string | null;
+  usageDetails?: Record<string, number> | null;
   level?: string;
   totalCost?: number | null;
   metadata?: Record<string, unknown> | string | null;
@@ -288,16 +291,18 @@ export class LangfuseClient implements ILangfuseClient {
   // Select recent logical roots first, then reconstruct their trace data from
   // observations within that short time window. Cursor pagination includes
   // child spans/generations, rather than treating each observation as a trace.
-  async listTraces(limit = 30): Promise<LangfuseTracesResponse> {
+  async listTraces(limit = 30, range?: { from: string; to: string; userId?: string }): Promise<LangfuseTracesResponse> {
     const to = new Date();
-    const toStartTime = to.toISOString();
+    const toStartTime = range?.to ?? to.toISOString();
+    const fromStartTime = range?.from ?? new Date(to.getTime() - 30 * dayMs).toISOString();
     const roots = new Map<string, V2Observation>();
     let cursor: string | undefined;
     do {
       const page = await this.observations({
-        fromStartTime: new Date(to.getTime() - 30 * dayMs).toISOString(),
+        fromStartTime,
         toStartTime,
         isRootObservation: "true",
+        ...(range?.userId ? { userId: range.userId } : {}),
         fields: "core,basic,trace_context",
         limit: String(limit),
       }, cursor);
@@ -316,6 +321,7 @@ export class LangfuseClient implements ILangfuseClient {
       const page = await this.observations({
         fromStartTime: oldest,
         toStartTime,
+        ...(range?.userId ? { userId: range.userId } : {}),
         fields: "core,basic,trace_context,model,usage,metadata",
         limit: "1000",
       }, cursor);
@@ -339,7 +345,7 @@ export class LangfuseClient implements ILangfuseClient {
         try { metadata = JSON.parse(metadata) as Record<string, unknown>; }
         catch { metadata = null; }
       }
-      const observations = rows.map(row => ({ model: row.model ?? null, level: row.level ?? "DEFAULT" }));
+      const observations = rows.map(row => ({ model: row.providedModelName ?? row.model ?? null, level: row.level ?? "DEFAULT" }));
       // Put an actual model first for the existing feed dimension extractor.
       observations.sort((a, b) => Number(!!b.model) - Number(!!a.model));
       return {
@@ -350,6 +356,7 @@ export class LangfuseClient implements ILangfuseClient {
         sessionId: root.sessionId ?? null,
         latency: end != null && Number.isFinite(end) ? (end - start) / 1000 : null,
         totalCost: rows.reduce((sum, row) => sum + asNumber(row.totalCost), 0),
+        totalTokens: rows.reduce((sum, row) => sum + asNumber(row.usageDetails?.total), 0),
         metadata,
         observations,
       };

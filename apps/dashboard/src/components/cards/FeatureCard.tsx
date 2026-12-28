@@ -33,7 +33,7 @@ export function FeatureCard({ feature, index = 0 }: { feature: FeatureRow; index
         {formatCost(feature.cost)}
       </p>
       <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
-        <span>{feature.count.toLocaleString("fr-FR")} calls</span>
+        <span>{feature.count.toLocaleString("en-US")} calls</span>
         {trend && feature.trendLastWeek !== null && (
           <span className={`flex items-center gap-1 ${trendColor}`}>
             {trendIcon}
@@ -45,13 +45,13 @@ export function FeatureCard({ feature, index = 0 }: { feature: FeatureRow; index
         <div className="mt-3 space-y-1 border-t border-border pt-2.5 text-[11px] text-muted">
           {feature.topUser && (
             <div className="flex justify-between gap-2">
-              <span>Top user</span>
+              <span>Top user (sample)</span>
               <span className="truncate text-foreground-secondary">{feature.topUser}</span>
             </div>
           )}
           {feature.topPersona && feature.topPersona !== "—" && (
             <div className="flex justify-between gap-2">
-              <span>Top persona</span>
+              <span>Top persona (sample)</span>
               <span className="truncate text-foreground-secondary">{feature.topPersona}</span>
             </div>
           )}

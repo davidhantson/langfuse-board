@@ -4,7 +4,8 @@ import type { ILangfuseClient } from "../langfuse/client.js";
 import type { CacheStore } from "../cache/store.js";
 import { serveOrStale, isForceRefresh } from "../cache/with-stale-fallback.js";
 import { detectAnomalies } from "@langfuse-board/shared";
-import type { AnomaliesResponse, TimeseriesPoint } from "@langfuse-board/shared";
+import type { AnomaliesResponse } from "@langfuse-board/shared";
+import { nativeDailySeries } from "../langfuse/native-series.js";
 
 const querySchema = z.object({
   lookbackDays: z.coerce.number().min(7).max(60).default(14),
@@ -36,48 +37,16 @@ export function createAnomaliesRoutes(
     const ttl = 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-      const traces = await langfuse.listTraces(100);
-      const toMs = Date.now();
-      const fromMs = toMs - lookbackDays * 24 * 60 * 60 * 1000;
-
-      // Build daily totals: overall + per-feature
-      const dailyTotal = new Map<string, number>();
-      const dailyByFeature = new Map<string, Map<string, number>>();
-      for (const trace of traces.data) {
-        const ts = Date.parse(trace.timestamp);
-        if (ts < fromMs || ts > toMs) continue;
-        const day = trace.timestamp.slice(0, 10);
-        const meta = (trace.metadata as Record<string, unknown> | null) ?? {};
-        const purpose = String(meta.purpose ?? trace.name ?? "unknown");
-        const cost = trace.totalCost ?? 0;
-
-        dailyTotal.set(day, (dailyTotal.get(day) ?? 0) + cost);
-        let f = dailyByFeature.get(purpose);
-        if (!f) {
-          f = new Map();
-          dailyByFeature.set(purpose, f);
-        }
-        f.set(day, (f.get(day) ?? 0) + cost);
-      }
-
+      const to = new Date().toISOString();
+      const from = new Date(Date.parse(to) - lookbackDays * 86_400_000).toISOString();
+      const [total, features] = await Promise.all([
+        nativeDailySeries(langfuse, { from, to, metric: "cost" }),
+        nativeDailySeries(langfuse, { from, to, metric: "cost", field: "name", limit: 5 }),
+      ]);
       const allAnomalies = [
-        ...detectAnomalies(toPoints(dailyTotal), "total:cost", zThreshold),
+        ...detectAnomalies(total[0]?.points ?? [], "total:cost", zThreshold),
+        ...features.flatMap(feature => detectAnomalies(feature.points, `feature:${feature.label}`, zThreshold)),
       ];
-
-      // Only top 5 features to avoid noisy signals
-      const topFeatures = Array.from(dailyByFeature.entries())
-        .map(([feat, days]) => [feat, sumValues(days)] as const)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 5)
-        .map(([feat]) => feat);
-
-      for (const feat of topFeatures) {
-        const days = dailyByFeature.get(feat)!;
-        allAnomalies.push(
-          ...detectAnomalies(toPoints(days), `feature:${feat}`, zThreshold),
-        );
-      }
-
       const fresh: AnomaliesResponse = {
         items: allAnomalies.sort((a, b) => b.date.localeCompare(a.date)),
       };
@@ -90,14 +59,3 @@ export function createAnomaliesRoutes(
   return app;
 }
 
-function toPoints(m: Map<string, number>): TimeseriesPoint[] {
-  return Array.from(m.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([timestamp, value]) => ({ timestamp, value }));
-}
-
-function sumValues(m: Map<string, number>): number {
-  let s = 0;
-  for (const v of m.values()) s += v;
-  return s;
-}

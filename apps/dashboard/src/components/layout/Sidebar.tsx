@@ -27,14 +27,14 @@ interface NavSection {
 
 const sections: NavSection[] = [
   {
-    title: "Vue d'ensemble",
+    title: "Overview",
     items: [
       { href: "/", label: "Overview", icon: LayoutDashboard },
-      { href: "/costs", label: "Coûts", icon: DollarSign },
+      { href: "/costs", label: "Costs", icon: DollarSign },
     ],
   },
   {
-    title: "Acteurs",
+    title: "Activity",
     items: [
       { href: "/users", label: "Users", icon: User },
       { href: "/workspaces", label: "Workspaces", icon: Building2 },
@@ -42,22 +42,22 @@ const sections: NavSection[] = [
     ],
   },
   {
-    title: "Contenu",
+    title: "Content",
     items: [
       { href: "/features", label: "Features", icon: Sparkles },
     ],
   },
   {
-    title: "Tendances",
+    title: "Trends",
     items: [
       { href: "/trends", label: "Trends", icon: TrendingUp },
     ],
   },
   {
-    title: "Qualité",
+    title: "Quality",
     items: [
       { href: "/quality", label: "Performance", icon: Activity },
-      { href: "/live", label: "Live", icon: Radio, liveDot: true },
+      { href: "/live", label: "Live", icon: Radio },
     ],
   },
 ];

@@ -58,27 +58,24 @@ export function createUsageRoutes(
       .map(([model, data]) => ({ model, ...data }))
       .sort((a, b) => b.tokens - a.tokens);
 
-    // Top users from traces API (no metrics quota)
-    let topUsers: TopUser[] = [];
-    let activeUsersCount = 0;
-    try {
-      const traces = await langfuse.listTraces(100);
-      const userMap = new Map<string, { traces: number; cost: number }>();
-      for (const trace of traces.data) {
-        if (!trace.userId) continue;
-        const entry = userMap.get(trace.userId) ?? { traces: 0, cost: 0 };
-        entry.traces++;
-        entry.cost += trace.totalCost ?? 0;
-        userMap.set(trace.userId, entry);
-      }
-      activeUsersCount = userMap.size;
-      topUsers = Array.from(userMap.entries())
-        .map(([userId, data]) => ({ userId, ...data }))
-        .sort((a, b) => b.traces - a.traces)
-        .slice(0, 10);
-    } catch {
-      // Graceful degradation
-    }
+    const [active, users] = await Promise.all([
+      langfuse.queryMetrics({
+        view: "traces", metrics: [{ measure: "uniqueUserIds", aggregation: "uniq" }],
+        fromTimestamp: from, toTimestamp: to,
+      }),
+      langfuse.queryMetrics({
+        view: "traces", dimensions: [{ field: "userId" }],
+        metrics: [{ measure: "count", aggregation: "count" }, { measure: "totalCost", aggregation: "sum" }],
+        filters: [{ field: "userId", operator: "is not empty", value: "" }],
+        orderBy: [{ field: "count_count", direction: "desc" }],
+        fromTimestamp: from, toTimestamp: to,
+      }),
+    ]);
+    const activeUsersCount = Number(active.data[0]?.uniq_uniqueUserIds) || 0;
+    const topUsers: TopUser[] = users.data
+      .filter(row => typeof row.userId === "string" && row.userId.trim() !== "")
+      .map(row => ({ userId: String(row.userId), traces: Number(row.count_count ?? row.count) || 0, cost: Number(row.sum_totalCost) || 0 }))
+      .slice(0, 10);
 
     const fresh: UsageResponse = {
       totalTraces: {
@@ -89,7 +86,7 @@ export function createUsageRoutes(
         trend: null,
       },
       totalTokens: {
-        label: "Words Processed",
+        label: "Tokens Processed",
         value: totalTokens,
         previousValue: null,
         unit: "number",

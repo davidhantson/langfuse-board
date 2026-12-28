@@ -6,10 +6,10 @@ import { dateRangeSchema } from "@langfuse-board/shared";
 import type { FeatureRow, FeaturesResponse } from "@langfuse-board/shared";
 
 /**
- * Rolls all traces up by `metadata.purpose` (eg. carousel_signature, infographic_generation,
+ * Rolls whole-period metrics up by native trace name (eg. carousel_signature, infographic_generation,
  * chat_pipeline, jordan_suggest_reply…) so the dashboard answers
  * "which feature costs me the most?". For each feature we also surface the top user
- * and top persona — the two next-most useful drill-down axes.
+ * and top persona — the next drill-down axes in the recent trace sample.
  */
 export function createFeaturesRoutes(
   langfuse: ILangfuseClient,
@@ -27,75 +27,58 @@ export function createFeaturesRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-      const traces = await langfuse.listTraces(100);
+      const base = {
+        view: "traces" as const,
+        dimensions: [{ field: "name" }],
+        metrics: [{ measure: "count", aggregation: "count" as const }, { measure: "totalCost", aggregation: "sum" as const }],
+        orderBy: [{ field: "count_count", direction: "desc" as const }],
+      };
       const fromMs = Date.parse(from);
       const toMs = Date.parse(to);
-
-      // Aggregate per purpose
-      type FeatureAgg = {
-        purpose: string;
-        cost: number;
-        count: number;
-        userCosts: Map<string, number>;
-        personaCosts: Map<string, number>;
-        thisWeekCost: number;
-        prevWeekCost: number;
-      };
-      const aggs = new Map<string, FeatureAgg>();
-      const weekAgoMs = toMs - 7 * 24 * 60 * 60 * 1000;
-      const twoWeeksAgoMs = toMs - 14 * 24 * 60 * 60 * 1000;
-
-      for (const trace of traces.data) {
-        const ts = Date.parse(trace.timestamp);
-        if (ts < fromMs || ts > toMs) continue;
-        const meta = (trace.metadata as Record<string, unknown> | null) ?? {};
-        const purpose = String(meta.purpose ?? trace.name ?? "unknown");
-        const cost = trace.totalCost ?? 0;
-        const user = String(meta.user_name ?? "—") || "—";
-        const persona = String(meta.persona_id ?? "—") || "—";
-
-        let agg = aggs.get(purpose);
-        if (!agg) {
-          agg = {
-            purpose,
-            cost: 0,
-            count: 0,
-            userCosts: new Map(),
-            personaCosts: new Map(),
-            thisWeekCost: 0,
-            prevWeekCost: 0,
-          };
-          aggs.set(purpose, agg);
-        }
-        agg.cost += cost;
-        agg.count += 1;
-        agg.userCosts.set(user, (agg.userCosts.get(user) ?? 0) + cost);
-        agg.personaCosts.set(persona, (agg.personaCosts.get(persona) ?? 0) + cost);
-        if (ts >= weekAgoMs) {
-          agg.thisWeekCost += cost;
-        } else if (ts >= twoWeeksAgoMs) {
-          agg.prevWeekCost += cost;
+      const week = 7 * 86_400_000;
+      const recentFrom = new Date(Math.max(fromMs, toMs - week)).toISOString();
+      const previousFrom = new Date(Math.max(fromMs, toMs - 2 * week)).toISOString();
+      const previousTo = recentFrom;
+      const [period, recent, previous, sample] = await Promise.all([
+        langfuse.queryMetrics({ ...base, fromTimestamp: from, toTimestamp: to }),
+        langfuse.queryMetrics({ ...base, fromTimestamp: recentFrom, toTimestamp: to }),
+        toMs - fromMs >= 2 * week
+          ? langfuse.queryMetrics({ ...base, fromTimestamp: previousFrom, toTimestamp: previousTo })
+          : Promise.resolve({ data: [] }),
+        langfuse.listTraces(100, { from, to }),
+      ]);
+      const costMap = (rows: typeof period.data) => new Map(rows.map(row => [String(row.name ?? ""), Number(row.sum_totalCost) || 0]));
+      const recentCosts = costMap(recent.data);
+      const previousCosts = costMap(previous.data);
+      const usersByFeature = new Map<string, Map<string, number>>();
+      const personasByFeature = new Map<string, Map<string, number>>();
+      for (const trace of sample.data) {
+        const name = trace.name;
+        if (!name) continue;
+        const user = trace.metadata?.user_name ?? trace.userId;
+        const persona = trace.metadata?.persona_id;
+        for (const [value, map] of [[user, usersByFeature], [persona, personasByFeature]] as const) {
+          if (value == null || String(value) === "") continue;
+          const values = map.get(name) ?? new Map<string, number>();
+          values.set(String(value), (values.get(String(value)) ?? 0) + trace.totalCost);
+          map.set(name, values);
         }
       }
-
-      const totalCost = Array.from(aggs.values()).reduce((s, a) => s + a.cost, 0);
-
-      const items: FeatureRow[] = Array.from(aggs.values())
-        .map((a) => ({
-          name: a.purpose,
-          purpose: a.purpose,
-          cost: a.cost,
-          count: a.count,
-          trendLastWeek:
-            a.prevWeekCost === 0
-              ? a.thisWeekCost > 0
-                ? 100
-                : null
-              : ((a.thisWeekCost - a.prevWeekCost) / a.prevWeekCost) * 100,
-          topUser: maxKey(a.userCosts),
-          topPersona: maxKey(a.personaCosts),
-        }))
-        .sort((a, b) => b.cost - a.cost);
+      const items: FeatureRow[] = period.data
+        .filter(row => typeof row.name === "string" && row.name.trim() !== "")
+        .map(row => {
+          const name = String(row.name);
+          const prior = previousCosts.get(name) ?? 0;
+          const current = recentCosts.get(name) ?? 0;
+          return {
+            name, purpose: name, cost: Number(row.sum_totalCost) || 0,
+            count: Number(row.count_count ?? row.count) || 0,
+            trendLastWeek: previous.data.length === 0 || prior === 0 ? null : ((current - prior) / prior) * 100,
+            topUser: maxKey(usersByFeature.get(name) ?? new Map()),
+            topPersona: maxKey(personasByFeature.get(name) ?? new Map()),
+          };
+        }).sort((a, b) => b.cost - a.cost || b.count - a.count);
+      const totalCost = items.reduce((sum, item) => sum + item.cost, 0);
 
       const fresh: FeaturesResponse = { items, totalCost };
       return fresh;

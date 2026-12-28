@@ -11,7 +11,7 @@ export function Workspaces() {
       <div className="space-y-6">
         <h1 className="text-[15px] font-semibold text-foreground">Workspaces</h1>
         <div className="glass-card p-8 text-center text-[13px] text-muted">
-          Aucun workspace identifié sur la période.
+          No workspace metadata found in the latest 100 traces of the selected period.
         </div>
       </div>
     );
@@ -24,7 +24,7 @@ export function Workspaces() {
       <div>
         <h1 className="text-[15px] font-semibold text-foreground">Workspaces</h1>
         <p className="mt-1 text-[12px] text-muted">
-          {data.items.length} workspaces · {formatCost(total)} sur la période
+          {data.items.length} workspaces · {formatCost(total)} in the latest 100 traces of the selected period
         </p>
       </div>
 
@@ -33,8 +33,8 @@ export function Workspaces() {
           <thead>
             <tr className="text-left text-[11px] uppercase tracking-widest text-muted">
               <th className="px-3 py-2 font-medium">Workspace</th>
-              <th className="px-3 py-2 text-right font-medium">Coût</th>
-              <th className="px-3 py-2 text-right font-medium">% du total</th>
+              <th className="px-3 py-2 text-right font-medium">Cost</th>
+              <th className="px-3 py-2 text-right font-medium">% of total</th>
               <th className="px-3 py-2 text-right font-medium">Calls</th>
             </tr>
           </thead>
@@ -51,7 +51,7 @@ export function Workspaces() {
                   {w.percentage.toFixed(1)}%
                 </td>
                 <td className="px-3 py-2 text-right text-muted">
-                  {w.count.toLocaleString("fr-FR")}
+                  {w.count.toLocaleString("en-US")}
                 </td>
               </tr>
             ))}

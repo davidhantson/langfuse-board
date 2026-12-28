@@ -62,7 +62,7 @@ export function Overview() {
         />
         <div className="glass-card p-4">
           <h2 className="mb-3 text-[12px] font-medium uppercase tracking-widest text-muted">
-            Top features
+            Top features (trace names)
           </h2>
           {features.data && features.data.items.length > 0 ? (
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -71,7 +71,7 @@ export function Overview() {
               ))}
             </div>
           ) : (
-            <p className="text-[12px] text-muted">Aucune donnée features</p>
+            <p className="text-[12px] text-muted">{features.error ? "Feature data unavailable" : "No feature data"}</p>
           )}
         </div>
       </div>

@@ -33,10 +33,10 @@ export function Feed() {
         <h1 className="text-[15px] font-semibold text-foreground">Live</h1>
         <span className="flex items-center gap-1.5 rounded-full bg-positive-dim px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-positive">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-positive opacity-75" />
+            <span className="absolute inline-flex h-full w-full rounded-full bg-positive opacity-75" />
             <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-positive" />
           </span>
-          Live
+          Manual refresh
         </span>
       </div>
 
@@ -91,13 +91,13 @@ export function Feed() {
               {data.items.length === 0 && (
                 <tr>
                   <td
-                    colSpan={3 + feedDimensions.length + 3}
+                    colSpan={2 + feedDimensions.length + 3}
                     className="py-16 text-center"
                   >
                     <Radio className="mx-auto mb-3 h-8 w-8 text-muted/30" />
                     <p className="text-[13px] text-foreground-secondary">No requests yet</p>
                     <p className="mt-1 text-[11px] text-muted">
-                      Requests will appear here as they come in
+                      Click Refresh to check for new requests.
                     </p>
                   </td>
                 </tr>

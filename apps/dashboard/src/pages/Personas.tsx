@@ -12,7 +12,7 @@ export function Personas() {
       <div className="space-y-6">
         <h1 className="text-[15px] font-semibold text-foreground">Personas</h1>
         <div className="glass-card p-8 text-center text-[13px] text-muted">
-          Aucun persona actif sur la période.
+          No persona metadata found in the latest 100 traces of the selected period.
         </div>
       </div>
     );
@@ -36,7 +36,7 @@ export function Personas() {
       <div>
         <h1 className="text-[15px] font-semibold text-foreground">Personas</h1>
         <p className="mt-1 text-[12px] text-muted">
-          {data.items.length} personas actifs · cliquer sur une carte pour drill-down (à venir)
+          {data.items.length} active personas in the latest 100 traces
         </p>
       </div>
 
@@ -54,7 +54,7 @@ export function Personas() {
               {formatCost(p.cost)}
             </p>
             <p className="mt-2 text-[11px] text-muted">
-              {p.count.toLocaleString("fr-FR")} calls
+              {p.count.toLocaleString("en-US")} calls
             </p>
             {p.topFeatures.length > 0 && (
               <div className="mt-3 space-y-1 border-t border-border pt-2.5 text-[11px]">
@@ -74,7 +74,7 @@ export function Personas() {
       {cols.length > 0 && (
         <div>
           <h2 className="mb-2 text-[12px] font-medium uppercase tracking-widest text-muted">
-            Heatmap Persona × Feature
+            Persona × Feature Heatmap
           </h2>
           <HeatmapMatrix rows={rows} cols={cols} cells={cells} cornerLabel="Persona" />
         </div>

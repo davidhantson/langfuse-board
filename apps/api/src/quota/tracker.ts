@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 
 /**
  * Tracks calls actually hitting Langfuse (cache misses that returned 200) over
- * a rolling 24h window. Used by the dashboard to display "X/100 appels utilisés"
+ * a rolling 24h window. Used by the dashboard to display "X API calls used"
  * so Coco knows when he's about to burn the quota — Langfuse doesn't expose a
  * RateLimit-Remaining header on success responses, so we estimate locally.
  *

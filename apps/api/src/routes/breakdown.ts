@@ -37,9 +37,9 @@ export function createBreakdownRoutes(
 
     const { key, from, to } = parsed.data;
 
-    const dim = boardConfig.dimensions.find(
+    const dim: Dimension | undefined = boardConfig.dimensions.find(
       (d) => d.key === key && d.show.includes("breakdown"),
-    );
+    ) ?? (key === "account_name" ? { key, label: "Workspace", source: "metadata", show: ["breakdown"] } : undefined);
     if (!dim) {
       return c.json({ error: `Dimension "${key}" not found or not configured for breakdown` }, 400);
     }
@@ -100,7 +100,7 @@ async function breakdownByTraceField(
         percentage: totalCost > 0 ? (cost / totalCost) * 100 : 0,
       };
     })
-    .filter((item) => item.name !== "null" && item.name !== "unknown")
+    .filter((item) => item.name !== "null" && item.name !== "unknown" && item.name !== "")
     .sort((a, b) => b.cost - a.cost);
 }
 
@@ -110,7 +110,7 @@ async function breakdownByMetadata(
   from: string,
   to: string,
 ): Promise<BreakdownItem[]> {
-  const traces = await langfuse.listTraces(100);
+  const traces = await langfuse.listTraces(100, { from, to });
 
   const fromDate = new Date(from).getTime();
   const toDate = new Date(to).getTime();

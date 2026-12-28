@@ -5,6 +5,7 @@ import type { CacheStore } from "../cache/store.js";
 import { serveOrStale, isForceRefresh } from "../cache/with-stale-fallback.js";
 import { dateRangeSchema } from "@langfuse-board/shared";
 import type { TimeseriesPoint, TimeseriesResponse } from "@langfuse-board/shared";
+import { nativeDailySeries } from "../langfuse/native-series.js";
 
 const querySchema = dateRangeSchema.extend({
   metric: z.enum(["cost", "tokens", "traces"]).default("cost"),
@@ -32,7 +33,14 @@ export function createTimeseriesRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-      const traces = await langfuse.listTraces(100);
+      if (groupBy !== "persona") {
+        const field = groupBy === "feature" ? "name" : groupBy === "model" ? "providedModelName" : groupBy === "user" ? "userId" : undefined;
+        const series = await nativeDailySeries(langfuse, { from, to, metric, field });
+        return { metric, groupBy, series } satisfies TimeseriesResponse;
+      }
+      // Arbitrary metadata values cannot be grouped by the v2 Metrics API.
+      // Persona data is explicitly a recent trace sample, not a whole-period total.
+      const traces = await langfuse.listTraces(100, { from, to });
       const fromMs = Date.parse(from);
       const toMs = Date.parse(to);
 
@@ -45,16 +53,8 @@ export function createTimeseriesRoutes(
         const meta = (trace.metadata as Record<string, unknown> | null) ?? {};
         const day = trace.timestamp.slice(0, 10);
         const value = pickMetric(trace, meta, metric);
-        const groupKey =
-          groupBy === "none"
-            ? "total"
-            : groupBy === "model"
-            ? String(meta.model ?? "unknown")
-            : groupBy === "user"
-            ? String(meta.user_name ?? meta.user_id ?? "anonymous")
-            : groupBy === "feature"
-            ? String(meta.purpose ?? trace.name ?? "unknown")
-            : String(meta.persona_id ?? "—");
+        const groupKey = String(meta.persona_id ?? "");
+        if (!groupKey) continue;
 
         let row = cells.get(groupKey);
         if (!row) {
@@ -91,12 +91,12 @@ export function createTimeseriesRoutes(
 }
 
 function pickMetric(
-  trace: { totalCost: number; observations: unknown[] },
+  trace: { totalCost: number; totalTokens?: number },
   meta: Record<string, unknown>,
   metric: "cost" | "tokens" | "traces",
 ): number {
   if (metric === "cost") return trace.totalCost ?? 0;
-  if (metric === "tokens") return Number(meta.total_tokens ?? 0);
+  if (metric === "tokens") return Number(trace.totalTokens ?? meta.total_tokens ?? 0);
   return 1; // each trace is one count
 }
 

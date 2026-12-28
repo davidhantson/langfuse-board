@@ -7,28 +7,28 @@ import { Calendar, RefreshCw, Activity } from "lucide-react";
 function formatRelative(epochMs: number | null): string {
   if (!epochMs) return "";
   const ageMs = Date.now() - epochMs;
-  if (ageMs < 0) return "à l'instant";
+  if (ageMs < 0) return "just now";
   const sec = Math.floor(ageMs / 1000);
-  if (sec < 60) return `il y a ${sec}s`;
+  if (sec < 60) return `${sec}s ago`;
   const min = Math.floor(sec / 60);
-  if (min < 60) return `il y a ${min} min`;
+  if (min < 60) return `${min} min ago`;
   const hours = Math.floor(min / 60);
-  if (hours < 24) return `il y a ${hours}h`;
+  if (hours < 24) return `${hours}h ago`;
   const days = Math.floor(hours / 24);
-  return `il y a ${days}j`;
+  return `${days}d ago`;
 }
 
 function formatCountdown(retryAt: number | null): string {
   if (!retryAt) return "";
   const remainingMs = retryAt - Date.now();
-  if (remainingMs <= 0) return "disponible";
+  if (remainingMs <= 0) return "now";
   const sec = Math.ceil(remainingMs / 1000);
-  if (sec < 60) return `dans ${sec}s`;
+  if (sec < 60) return `in ${sec}s`;
   const min = Math.floor(sec / 60);
-  if (min < 60) return `dans ${min} min`;
+  if (min < 60) return `in ${min} min`;
   const hours = Math.floor(min / 60);
   const remMin = min % 60;
-  return remMin > 0 ? `dans ${hours}h ${remMin}min` : `dans ${hours}h`;
+  return remMin > 0 ? `in ${hours}h ${remMin}m` : `in ${hours}h`;
 }
 
 export function Header() {
@@ -37,7 +37,7 @@ export function Header() {
   const quota = useQuotaStatus();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Tick every 15s so "il y a Xmin" / countdown stay accurate without React Query churn
+  // Tick every 15s so "X min ago" / countdown stay accurate without React Query churn
   const [, setTick] = useState(0);
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 15_000);
@@ -72,36 +72,36 @@ export function Header() {
       <div className="flex items-center gap-3 text-[11px] text-muted">
         {cachedAt && (
           <span className={stale ? "text-amber-400" : ""}>
-            {stale ? "Données figées · " : "Dernières données "}
+            {stale ? "Cached data · " : "Last refreshed "}
             {formatRelative(cachedAt)}
           </span>
         )}
         {isRateLimited && (
-          <span className="text-amber-400" title="Quota free Langfuse Cloud (100 req/jour) épuisé">
-            Quota épuisé · re-dispo {formatCountdown(retryAt)}
+          <span className="text-amber-400" title="Langfuse API rate limit reached">
+            Rate limited · available {formatCountdown(retryAt)}
           </span>
         )}
         {quota.data && (
           <span
             className="flex items-center gap-1 text-muted"
             title={
-              "Nombre de requêtes que CE board a envoyées à Langfuse sur les 24 dernières heures.\n\n" +
-              "Ce compteur ne reflète PAS le quota global Langfuse — l'ingestion de traces depuis ton ECS Dualis et d'autres clients consomment aussi le quota mais ne sont pas comptés ici."
+              "Number of requests sent by this dashboard to Langfuse in the last 24 hours.\n\n" +
+              "This counter covers this dashboard only, not requests from other clients or the global Langfuse API quota."
             }
           >
             <Activity className="h-3 w-3" />
             <span className="font-mono">{quotaUsed}</span>
-            <span>appels du board (24h)</span>
+            <span>dashboard API calls (24h)</span>
           </span>
         )}
         <button
           onClick={onRefresh}
           disabled={isRefreshing || isRateLimited}
-          title={isRateLimited ? `Disponible ${formatCountdown(retryAt)}` : "Forcer un re-fetch"}
+          title={isRateLimited ? `Available ${formatCountdown(retryAt)}` : "Refresh data from Langfuse"}
           className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background/80 px-2 py-1 text-[11px] font-medium text-foreground-secondary transition-all duration-200 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
         >
           <RefreshCw className={`h-3 w-3 ${isRefreshing ? "animate-spin" : ""}`} />
-          {isRefreshing ? "Chargement…" : "Rafraîchir"}
+          {isRefreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
       <div className="flex items-center gap-2.5">

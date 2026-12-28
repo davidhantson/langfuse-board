@@ -2,13 +2,13 @@ import { AlertCircle, Clock, RefreshCw } from "lucide-react";
 import { RateLimitError, NoDataYetError } from "../api/client.js";
 
 function formatRetryDuration(seconds: number): string {
-  if (seconds <= 0) return "à l'instant";
-  if (seconds < 60) return `dans ${seconds}s`;
+  if (seconds <= 0) return "now";
+  if (seconds < 60) return `in ${seconds}s`;
   const min = Math.floor(seconds / 60);
-  if (min < 60) return `dans ${min} min`;
+  if (min < 60) return `in ${min} min`;
   const hours = Math.floor(min / 60);
   const remMin = min % 60;
-  return remMin > 0 ? `dans ${hours}h ${remMin}min` : `dans ${hours}h`;
+  return remMin > 0 ? `in ${hours}h ${remMin}m` : `in ${hours}h`;
 }
 
 export function Loader() {
@@ -45,10 +45,10 @@ export function ErrorState({ message, error }: { message?: string; error?: Error
           <RefreshCw className="h-6 w-6 text-accent" />
         </div>
         <div className="text-center">
-          <p className="text-[14px] font-medium text-foreground">Aucune donnée en cache</p>
+          <p className="text-[14px] font-medium text-foreground">No cached data</p>
           <p className="mt-1.5 max-w-sm text-[13px] text-muted">
-            Le board ne tape Langfuse que lorsque tu cliques sur{" "}
-            <strong className="text-foreground">Rafraîchir</strong> en haut. Clique pour charger.
+            The dashboard only requests fresh data from Langfuse when you click{" "}
+            <strong className="text-foreground">Refresh</strong> above.
           </p>
         </div>
       </div>
@@ -66,16 +66,16 @@ export function ErrorState({ message, error }: { message?: string; error?: Error
         </div>
         <div className="text-center">
           <p className="text-[14px] font-medium text-foreground">
-            Quota Langfuse épuisé
+            Langfuse API rate limit reached
           </p>
           <p className="mt-1.5 max-w-sm text-[13px] text-muted">
-            Le free tier de Langfuse Cloud limite à 100 appels API par jour.
+            Langfuse has temporarily limited API requests.
             {countdown ? (
               <>
-                {" "}Données disponibles <strong className="text-foreground">{countdown}</strong>.
+                {" "}Data available <strong className="text-foreground">{countdown}</strong>.
               </>
             ) : (
-              " Réessaie dans quelques heures."
+              " Try again later."
             )}
           </p>
         </div>

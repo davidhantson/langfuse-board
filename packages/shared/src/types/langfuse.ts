@@ -4,6 +4,7 @@ export type AggregationFn =
   | "sum"
   | "avg"
   | "count"
+  | "uniq"
   | "max"
   | "min"
   | "p50"
