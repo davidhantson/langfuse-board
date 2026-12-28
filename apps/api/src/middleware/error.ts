@@ -1,8 +1,12 @@
 import type { ErrorHandler } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { LangfuseRateLimitError } from "../langfuse/client.js";
 import { NoDataAvailableError } from "../cache/with-stale-fallback.js";
 
 export const errorHandler: ErrorHandler = (err, c) => {
+  // Preserve native HTTP status and headers, including Basic authentication challenges.
+  if (err instanceof HTTPException) return err.getResponse();
+
   if (err instanceof NoDataAvailableError) {
     // Cold-cache state in manual mode. Not an error — the frontend interprets
     // 204 as "show the empty-state hint, prompt the user to click Refresh".
