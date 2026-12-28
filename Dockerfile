@@ -4,10 +4,12 @@ ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
 
 WORKDIR /app
-COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
-COPY packages/shared/package.json packages/shared/
-COPY apps/api/package.json apps/api/
-COPY apps/dashboard/package.json apps/dashboard/
+# The source is commonly a checkout; an immutable GitHub archive has a top-level directory.
+ARG SOURCE_ROOT=.
+COPY ${SOURCE_ROOT}/package.json ${SOURCE_ROOT}/pnpm-workspace.yaml ${SOURCE_ROOT}/pnpm-lock.yaml ./
+COPY ${SOURCE_ROOT}/packages/shared/package.json packages/shared/
+COPY ${SOURCE_ROOT}/apps/api/package.json apps/api/
+COPY ${SOURCE_ROOT}/apps/dashboard/package.json apps/dashboard/
 
 # Install dependencies
 FROM base AS deps
@@ -15,19 +17,19 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 
 # Build shared
 FROM deps AS build-shared
-COPY packages/shared/ packages/shared/
-COPY tsconfig.base.json ./
+COPY ${SOURCE_ROOT}/packages/shared/ packages/shared/
+COPY ${SOURCE_ROOT}/tsconfig.base.json ./
 RUN pnpm --filter @langfuse-board/shared build
 
 # Build dashboard
 FROM build-shared AS build-dashboard
-COPY apps/dashboard/ apps/dashboard/
+COPY ${SOURCE_ROOT}/apps/dashboard/ apps/dashboard/
 RUN pnpm --filter @langfuse-board/dashboard build
 
 # Build the API with its existing TypeScript toolchain
 FROM build-shared AS build-api
-COPY apps/api/src apps/api/src
-COPY apps/api/tsconfig.json apps/api/
+COPY ${SOURCE_ROOT}/apps/api/src apps/api/src
+COPY ${SOURCE_ROOT}/apps/api/tsconfig.json apps/api/
 RUN pnpm --filter @langfuse-board/api build
 
 # Production image
