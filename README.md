@@ -73,8 +73,10 @@ Then `pnpm dev` again.
 ```bash
 cp .env.example .env
 # Edit .env with your Langfuse keys
-docker compose up
+docker compose up --build
 ```
+
+Open `http://localhost:3001`. The compiled API serves the original Vite dashboard on the same origin. Real data uses Langfuse v4 (Metrics API v2 and Observations API v2). Set `LANGFUSE_MOCK=false` and the project credentials in `.env`, then use Refresh to load data. For network access, set `BOARD_BIND_ADDRESS` and both `BOARD_USERNAME` and `BOARD_PASSWORD`; the API keys stay server-side. Use a private HTTPS ingress when accessing remotely. The recent activity view reconstructs up to the requested number of traces from logical roots in the last 30 days.
 
 ## Architecture
 

@@ -1,4 +1,5 @@
 import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
 import { resolve } from "node:path";
 import { loadConfig } from "./config.js";
 import { loadBoardConfig } from "./config/board.js";
@@ -33,7 +34,19 @@ const quotaTracker = new QuotaTracker({
 });
 setQuotaTracker(quotaTracker);
 
-const app = createApp({ langfuse, cache, boardConfig });
+const auth = config.BOARD_USERNAME && config.BOARD_PASSWORD
+  ? { username: config.BOARD_USERNAME, password: config.BOARD_PASSWORD }
+  : undefined;
+const app = createApp({ langfuse, cache, boardConfig, auth });
+
+// The production image contains the Vite build. Serve the existing SPA and
+// API from one origin, including direct navigation to dashboard routes.
+if (process.env.NODE_ENV === "production") {
+  const dashboard = resolve(import.meta.dirname, "../../dashboard/dist");
+  app.all("/api/*", c => c.notFound());
+  app.use("*", serveStatic({ root: dashboard }));
+  app.get("*", serveStatic({ root: dashboard, path: "index.html" }));
+}
 
 const mode = config.LANGFUSE_MOCK ? " (mock data)" : "";
 

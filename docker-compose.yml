@@ -2,9 +2,13 @@ services:
   langfuse-board:
     build: .
     ports:
-      - "3001:3001"
-    env_file:
-      - .env
+      - "${BOARD_BIND_ADDRESS:-127.0.0.1}:${BOARD_PORT:-3001}:3001"
     environment:
-      - API_PORT=3001
+      API_PORT: "3001"
+      LANGFUSE_HOST: ${LANGFUSE_HOST:-https://cloud.langfuse.com}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_MOCK: ${LANGFUSE_MOCK:-false}
+      BOARD_USERNAME: ${BOARD_USERNAME:-}
+      BOARD_PASSWORD: ${BOARD_PASSWORD:-}
     restart: unless-stopped

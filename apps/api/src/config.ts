@@ -9,6 +9,8 @@ const envSchema = z.object({
     .transform((v) => v === "true" || v === "1")
     .default("false"),
   API_PORT: z.coerce.number().default(3001),
+  BOARD_USERNAME: z.string().optional(),
+  BOARD_PASSWORD: z.string().optional(),
 });
 
 export type Config = z.infer<typeof envSchema>;
@@ -30,5 +32,8 @@ export function loadConfig(): Config {
     );
   }
 
+  if (Boolean(config.BOARD_USERNAME) !== Boolean(config.BOARD_PASSWORD)) {
+    throw new Error("BOARD_USERNAME and BOARD_PASSWORD must be set together");
+  }
   return config;
 }

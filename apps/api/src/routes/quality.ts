@@ -27,45 +27,59 @@ export function createQualityRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-    // Only 2 Metrics API calls — the minimum needed
-    let avgLatency = 0;
-    let p95Latency = 0;
-    let scores: ScoreSummary[] = [];
-
-    try {
-      const [latencyRes, scoresRes] = await Promise.all([
-        langfuse.queryMetrics({
-          view: "traces",
-          metrics: [
-            { measure: "latency", aggregation: "avg" },
-            { measure: "latency", aggregation: "p95" },
-          ],
-          fromTimestamp: from,
-          toTimestamp: to,
-        }),
-        langfuse.queryMetrics({
-          view: "scores-numeric",
-          dimensions: [{ field: "name" }],
-          metrics: [
-            { measure: "value", aggregation: "avg" },
-            { measure: "count", aggregation: "count" },
-          ],
-          fromTimestamp: from,
-          toTimestamp: to,
-        }),
-      ]);
-
-      avgLatency = Number(latencyRes.data[0]?.["avg_latency"]) || 0;
-      p95Latency = Number(latencyRes.data[0]?.["p95_latency"]) || 0;
-
-      scores = scoresRes.data.map((row) => ({
-        name: String(row["name"] ?? "unknown"),
-        avg: Number(row["avg_value"]) || 0,
-        count: Number(row["count_count"]) || 0,
-      }));
-    } catch {
-      // Rate limited — show zeros, user can retry later
-    }
+    const [latencyRes, scoresRes, trendRes, countRes, errorsRes] = await Promise.all([
+      langfuse.queryMetrics({
+        view: "traces",
+        metrics: [
+          { measure: "latency", aggregation: "avg" },
+          { measure: "latency", aggregation: "p95" },
+        ],
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+      langfuse.queryMetrics({
+        view: "scores-numeric",
+        dimensions: [{ field: "name" }],
+        metrics: [
+          { measure: "value", aggregation: "avg" },
+          { measure: "count", aggregation: "count" },
+        ],
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+      langfuse.queryMetrics({
+        view: "traces",
+        metrics: [
+          { measure: "latency", aggregation: "avg" },
+          { measure: "latency", aggregation: "p95" },
+        ],
+        timeDimension: { granularity: "day" },
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+      langfuse.queryMetrics({
+        view: "traces",
+        metrics: [{ measure: "count", aggregation: "count" }],
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+      langfuse.queryMetrics({
+        view: "traces",
+        metrics: [{ measure: "count", aggregation: "count" }],
+        filters: [{ field: "level", operator: "=", value: "ERROR" }],
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+    ]);
+    const avgLatency = Number(latencyRes.data[0]?.["avg_latency"]) || 0;
+    const p95Latency = Number(latencyRes.data[0]?.["p95_latency"]) || 0;
+    const total = Number(countRes.data[0]?.["count_count"]) || 0;
+    const errors = Number(errorsRes.data[0]?.["count_count"]) || 0;
+    const scores: ScoreSummary[] = scoresRes.data.map(row => ({
+      name: String(row["name"] ?? "unknown"),
+      avg: Number(row["avg_value"]) || 0,
+      count: Number(row["count_count"]) || 0,
+    }));
 
     const fresh: QualityResponse = {
       avgLatency: {
@@ -84,12 +98,15 @@ export function createQualityRoutes(
       },
       errorRate: {
         label: "Error Rate",
-        value: 0,
+        value: total > 0 ? errors / total * 100 : 0,
         previousValue: null,
         unit: "percent",
         trend: null,
       },
-      latencyTrend: [],
+      latencyTrend: trendRes.data.map(row => ({
+        timestamp: String(row["time_dimension"]),
+        value: Number(row["avg_latency"]) || 0,
+      })),
       latencyByModel: {},
       scores,
     };

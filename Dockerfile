@@ -24,18 +24,21 @@ FROM build-shared AS build-dashboard
 COPY apps/dashboard/ apps/dashboard/
 RUN pnpm --filter @langfuse-board/dashboard build
 
+# Build the API with its existing TypeScript toolchain
+FROM build-shared AS build-api
+COPY apps/api/src apps/api/src
+COPY apps/api/tsconfig.json apps/api/
+RUN pnpm --filter @langfuse-board/api build
+
 # Production image
 FROM base AS production
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --prod
 
 COPY --from=build-shared /app/packages/shared/dist packages/shared/dist
-COPY --from=build-shared /app/packages/shared/src packages/shared/src
-COPY apps/api/src apps/api/src
-COPY apps/api/tsconfig.json apps/api/
-COPY tsconfig.base.json ./
+COPY --from=build-api /app/apps/api/dist apps/api/dist
 COPY --from=build-dashboard /app/apps/dashboard/dist apps/dashboard/dist
 
 EXPOSE 3001
 ENV NODE_ENV=production
 
-CMD ["pnpm", "--filter", "@langfuse-board/api", "dev"]
+CMD ["node", "apps/api/dist/index.js"]

@@ -25,7 +25,7 @@ export function createOverviewRoutes(
     const ttl = isHistorical(to) ? 86_400_000 : 7_200_000;
 
     const response = await serveOrStale(c, cache, cacheKey, ttl, async () => {
-    // Daily Metrics API — zero metrics quota cost
+    // Daily aggregates from the current Metrics API.
     const daily = await langfuse.getDailyMetrics({ from, to });
 
     let totalCost = 0;
@@ -40,19 +40,24 @@ export function createOverviewRoutes(
       tracesTrend.push({ timestamp: row.date, value: row.countTraces ?? 0 });
     }
 
-    // Latency still needs Metrics API (1 call)
-    let avgLatency = 0;
-    try {
-      const latency = await langfuse.queryMetrics({
+    const [latency, errors] = await Promise.all([
+      langfuse.queryMetrics({
         view: "traces",
         metrics: [{ measure: "latency", aggregation: "avg" }],
         fromTimestamp: from,
         toTimestamp: to,
-      });
-      avgLatency = Number(latency.data[0]?.["avg_latency"]) || 0;
-    } catch {
-      // Rate limited — graceful degradation
-    }
+      }),
+      langfuse.queryMetrics({
+        view: "traces",
+        metrics: [{ measure: "count", aggregation: "count" }],
+        filters: [{ field: "level", operator: "=", value: "ERROR" }],
+        fromTimestamp: from,
+        toTimestamp: to,
+      }),
+    ]);
+    const avgLatency = Number(latency.data[0]?.["avg_latency"]) || 0;
+    const errorCount = Number(errors.data[0]?.["count_count"]) || 0;
+    const errorRate = totalTraces > 0 ? errorCount / totalTraces * 100 : 0;
 
     const fresh: OverviewResponse = {
       kpis: {
@@ -79,7 +84,7 @@ export function createOverviewRoutes(
         },
         errorRate: {
           label: "Error Rate",
-          value: 0,
+          value: errorRate,
           previousValue: null,
           unit: "percent",
           trend: null,

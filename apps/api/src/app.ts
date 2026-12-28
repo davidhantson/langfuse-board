@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { basicAuth } from "hono/basic-auth";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import type { ILangfuseClient } from "./langfuse/client.js";
@@ -25,11 +26,13 @@ interface AppDeps {
   langfuse: ILangfuseClient;
   cache: CacheStore;
   boardConfig: BoardConfig;
+  auth?: { username: string; password: string };
 }
 
-export function createApp({ langfuse, cache, boardConfig }: AppDeps) {
+export function createApp({ langfuse, cache, boardConfig, auth }: AppDeps) {
   const app = new Hono();
 
+  if (auth) app.use("*", basicAuth(auth));
   app.use("*", cors());
   app.use("*", logger());
   app.onError(errorHandler);

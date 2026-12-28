@@ -31,3 +31,18 @@ jobs:
       - run: pnpm test:unit
 
       - run: pnpm test:integration
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t langfuse-board:ci .
+      - name: Smoke test compiled API, SPA, and access boundary
+        run: |
+          docker run -d --name board-ci -p 127.0.0.1:3001:3001 -e LANGFUSE_MOCK=true -e BOARD_USERNAME=ci -e BOARD_PASSWORD=ci-only langfuse-board:ci
+          trap 'docker logs board-ci; docker rm -f board-ci' EXIT
+          curl --retry-connrefused --retry 30 --retry-delay 1 -fsS -u ci:ci-only http://127.0.0.1:3001/api/health | grep '"langfuse":true'
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3001/api/health)" = 401
+          curl -fsS -u ci:ci-only http://127.0.0.1:3001/ | grep '<script'
+          curl -fsS -u ci:ci-only http://127.0.0.1:3001/quality | grep '<script'
+          curl -fsS -u ci:ci-only 'http://127.0.0.1:3001/api/overview?from=2024-01-01T00:00:00Z&to=2024-01-02T00:00:00Z&force=true' | grep '"kpis"'
