@@ -12,3 +12,17 @@ services:
       BOARD_USERNAME: ${BOARD_USERNAME:-}
       BOARD_PASSWORD: ${BOARD_PASSWORD:-}
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3001/api/health',{headers:{authorization:'Basic '+Buffer.from(process.env.BOARD_USERNAME+':'+process.env.BOARD_PASSWORD).toString('base64')}}).then(async r=>{if(!r.ok||!(await r.json()).langfuse)process.exit(1)}).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  default:
+    name: ${BOARD_NETWORK:-langfuse-board}
+    external: ${BOARD_NETWORK_EXTERNAL:-false}
