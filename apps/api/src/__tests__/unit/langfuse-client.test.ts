@@ -187,7 +187,7 @@ describe("LangfuseClient", () => {
       ]));
     const result = await client.listTraces(1);
     expect(result.data).toEqual([{
-      id: "trace", timestamp: root.startTime, name: "chat", userId: "user", sessionId: "session",
+      id: "trace", timestamp: new Date(root.startTime).toISOString(), name: "chat", userId: "user", sessionId: "session",
       latency: 3, totalCost: 0.05, totalTokens: 40, metadata: { source: "chat" },
       observations: [{ model: "local", level: "ERROR" }, { model: null, level: "DEFAULT" }],
     }]);
